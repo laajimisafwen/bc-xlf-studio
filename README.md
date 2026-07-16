@@ -10,15 +10,15 @@ Traduction professionnelle des fichiers **XLF/XLIFF** pour **Microsoft Dynamics 
 
 **Éditeur — pipeline glossaire / TM / IA :**
 
-![Éditeur BC XLF Studio](https://raw.githubusercontent.com/laajimisafwene/bc-xlf-studio/main/images/screenshot-editor.png)
+![Éditeur BC XLF Studio](https://raw.githubusercontent.com/laajimisafwen/bc-xlf-studio/main/images/screenshot-editor.png)
 
 **Import automatique de la TM officielle Microsoft depuis `.alpackages` :**
 
-![Import MS XLF vers TM](https://raw.githubusercontent.com/laajimisafwene/bc-xlf-studio/main/images/screenshot-import-tm.png)
+![Import MS XLF vers TM](https://raw.githubusercontent.com/laajimisafwen/bc-xlf-studio/main/images/screenshot-import-tm.png)
 
 **Validation (accélérateurs `&`, placeholders, entités XML) :**
 
-![Validation](https://raw.githubusercontent.com/laajimisafwene/bc-xlf-studio/main/images/screenshot-validation.png)
+![Validation](https://raw.githubusercontent.com/laajimisafwen/bc-xlf-studio/main/images/screenshot-validation.png)
 
 ## ✨ Fonctionnalités
 
@@ -43,3 +43,4 @@ Traduction professionnelle des fichiers **XLF/XLIFF** pour **Microsoft Dynamics 
 ## 📄 Licence
 
 MIT — © Safwene Laajimi
+
