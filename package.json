@@ -1,0 +1,164 @@
+{
+  "name": "bc-xlf-studio",
+  "displayName": "BC XLF Studio — AI Translator for Business Central",
+  "description": "Traduction professionnelle des fichiers XLF/XLIFF pour Dynamics 365 Business Central. Glossaire officiel Microsoft, Translation Memory auto-alimentée depuis .alpackages, cascade IA Groq → Gemini → MyMemory. Créé par Safwene Laajimi.",
+  "version": "3.0.3",
+  "publisher": "SafweneLaajimi",
+  "author": {
+    "name": "Safwene Laajimi",
+    "url": "https://www.linkedin.com/in/laajimisafwene"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/laajimisafwene/bc-xlf-studio"
+  },
+  "license": "MIT",
+  "icon": "images/icon.png",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other",
+    "Formatters",
+    "Language Packs"
+  ],
+  "keywords": [
+    "xlf",
+    "xliff",
+    "business central",
+    "al",
+    "translation",
+    "dynamics 365",
+    "localization",
+    "i18n",
+    "nab al tool",
+    "bc translator",
+    "xliff translator"
+  ],
+  "activationEvents": [
+    "workspaceContains:**/translations/*.xlf",
+    "onCommand:bcxlf.translate",
+    "onCommand:bcxlf.refresh",
+    "onCommand:bcxlf.openStudio"
+  ],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "bcxlf.openStudio",
+        "title": "Open XLF Studio",
+        "category": "BC XLF Studio",
+        "icon": "$(edit)"
+      },
+      {
+        "command": "bcxlf.translate",
+        "title": "Translate XLF",
+        "category": "BC XLF Studio",
+        "icon": "$(globe)"
+      },
+      {
+        "command": "bcxlf.refresh",
+        "title": "Refresh XLF Translations",
+        "category": "BC XLF Studio",
+        "icon": "$(sync)"
+      },
+      {
+        "command": "bcxlf.createGlossary",
+        "title": "Create Glossary File",
+        "category": "BC XLF Studio",
+        "icon": "$(book)"
+      },
+      {
+        "command": "bcxlf.manageApiKeys",
+        "title": "Manage API Keys (Groq/Gemini)",
+        "category": "BC XLF Studio",
+        "icon": "$(key)"
+      }
+    ],
+    "configuration": {
+      "title": "BC XLF Studio",
+      "properties": {
+        "bcXlfStudio.defaultLanguage": {
+          "type": "string",
+          "default": "",
+          "description": "Default target language code (e.g. fr-FR, ar-TN). Leave empty to always prompt.",
+          "markdownDescription": "Default target language code (e.g. `fr-FR`, `ar-TN`, `de-DE`). Leave empty to always show language picker."
+        },
+        "bcXlfStudio.batchSize": {
+          "type": "number",
+          "default": 40,
+          "minimum": 10,
+          "maximum": 80,
+          "description": "Number of XLF units sent per API batch (10-80). Higher = fewer requests but may hit token limits."
+        },
+        "bcXlfStudio.autoReview": {
+          "type": "boolean",
+          "default": true,
+          "description": "After each translation, automatically run an AI review pass to silently improve quality. Disable to skip the review step."
+        }
+      }
+    },
+    "keybindings": [
+      {
+        "command": "bcxlf.openStudio",
+        "key": "ctrl+shift+x",
+        "mac": "cmd+shift+x",
+        "when": "workspaceFolderCount > 0"
+      }
+    ],
+    "menus": {
+      "explorer/context": [
+        {
+          "command": "bcxlf.openStudio",
+          "when": "resourceExtname == .xlf",
+          "group": "bcxlf@1"
+        },
+        {
+          "command": "bcxlf.translate",
+          "when": "resourceExtname == .xlf",
+          "group": "bcxlf@2"
+        },
+        {
+          "command": "bcxlf.refresh",
+          "when": "resourceExtname == .xlf",
+          "group": "bcxlf@3"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "bcxlf.openStudio"
+        },
+        {
+          "command": "bcxlf.translate"
+        },
+        {
+          "command": "bcxlf.refresh"
+        },
+        {
+          "command": "bcxlf.createGlossary"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "build": "esbuild src/extension.js --bundle --minify --platform=node --external:vscode --outfile=dist/extension.js && cp src/webview/panel.html dist/webview/panel.html",
+    "test": "node test/fixAccelerator.test.js",
+    "package": "npm run build && bash scripts/package.sh"
+  },
+  "devDependencies": {
+    "esbuild": "^0.21.0"
+  },
+  "dependencies": {
+    "fast-xml-parser": "^4.3.4"
+  },
+  "readme": "README.md",
+  "bugs": {
+    "url": "https://github.com/laajimisafwene/bc-xlf-studio/issues"
+  },
+  "homepage": "https://github.com/laajimisafwen/TranslationXLF#readme",
+  "galleryBanner": {
+    "color": "#185FA5",
+    "theme": "dark"
+  },
+  "qna": "marketplace"
+}

@@ -1,0 +1,7 @@
+src/**
+test/**
+scripts/**
+.github/**
+release/**
+node_modules/**
+.gitignore
