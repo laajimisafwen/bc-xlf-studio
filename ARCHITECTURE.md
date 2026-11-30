@@ -1,30 +1,29 @@
-# BC XLF Studio — Architecture
+# BC XLF Studio v4 — Architecture
 
 Créé par Safwene Laajimi — https://www.linkedin.com/in/laajimisafwene
 
-## Source de vérité
 ```
-src/extension.js         ← backend VS Code (LISIBLE, buildable) — éditer ICI
-src/webview/panel.html   ← UI complète (éditeur, glossaire, TM, validation)
-npm run build            ← esbuild → dist/extension.js + copie du webview
-npm test                 ← tests fixAccelerator
-npm run package          ← build + VSIX dans release/
+src/extension.js        VS Code: commandes, Studio (webview), clés (SecretStorage), migration v3
+src/core/xliff.js       lecture/écriture XLIFF 1.2/2.0 sans dépendance, synchronize (type NAB)
+src/core/bcContext.js   contexte BC depuis id + note "Xliff Generator" (Caption, ToolTip, OptionCaption, Label…)
+src/core/text.js        accélérateurs &, placeholders, entités, validation
+src/core/providers.js   fournisseurs gratuits OpenAI-compatibles, découverte + classement des modèles
+src/core/router.js      "lanes" (fournisseur × clé × modèle) : RPM, concurrence, cooldown 429, failover
+src/core/engine.js      pipeline : dédup → glossaire → mémoire → IA parallèle (terminologie + few-shot) → réparation → MyMemory
+src/core/memory.js      mémoire persistante par langue, index IDF, terminologie apprise, corrections d'équipe
+src/core/alpackages.js  lecture des Microsoft_*.app (en-tête NAVX + ZIP) → paires officielles
+src/core/glossary.js    glossaire intégré + bcxlf-glossary.json (plat ou par langue)
+src/webview/panel.html  éditeur (virtual scroller, validation, suggestions mémoire, fournisseurs)
+test/*.test.js          node --test (API IA simulée, aucune clé nécessaire)
 ```
-Le VSIX livré est packagé depuis un dist régénéré par `npm run build` — plus aucune
-modification directe du minifié.
 
-## Pipeline de traduction
-1. Glossaire BC intégré (~145 termes fr-FR officiels, correspondance mot entier)
-2. Translation Memory IndexedDB (`bcxlf-tm`) — auto-alimentée : le bouton
-   « 📚 Import MS XLF → TM » scanne `.alpackages`, parse les `Microsoft_*.app`
-   (ZIP: en-tête NAVX 40 octets + central directory, inflateRawSync) et importe les
-   `Translations/*.xlf` de la langue courante. Repli: sélecteur de fichier manuel.
-3. IA en cascade (Groq → Gemini → MyMemory) — dictionnaire officiel fr-FR dans le
-   prompt, accélérateurs `&` protégés par `[AMP]`, `fixAccelerator()` au retour.
+## Apprentissage
+- Origines et priorités : `user` (corrections) > `project` > `ms` (officiel) > `ai`.
+- Une sauvegarde dans le Studio compare chaque cible à la proposition IA : toute différence = correction apprise.
+- Les corrections sont aussi écrites dans `<workspace>/.bcxlf/memory.<lang>.json` (à committer).
+- La terminologie (sources ≤ 5 mots) est extraite de la mémoire et injectée comme « MANDATORY TERMINOLOGY » ;
+  les paires similaires (score IDF) deviennent des exemples few-shot.
 
-## Invariant accélérateurs
-count('&' hors '&&') dans la cible == source. Vérifié à la traduction ET à la validation.
-
-## Migration depuis Talan XLF Translator (≤2.2.0)
-IDs renommés (`bcxlf.*`, `bcXlfStudio.*`, `bcxlf-glossary.json`, DB `bcxlf-tm`) :
-re-saisir les clés API, re-régler defaultLanguage, ré-importer la TM (1 clic).
+## Invariants
+- Nombre de `&` (hors `&&`) cible == source. OptionCaption : même nombre de virgules.
+- Aucune clé API dans le code ou le VSIX (scan CI).

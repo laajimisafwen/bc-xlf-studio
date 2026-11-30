@@ -1,5 +1,37 @@
 # Changelog
 
+## [4.0.0] — 2026-11-30
+
+### Security
+- **Plus aucune clé API embarquée.** La v3 contenait 4 clés Groq et 2 clés Gemini partagées dans le bundle (lisibles par quiconque ouvre le VSIX ou le repo) : elles sont supprimées du code et **effacées du SecretStorage** à la migration. Les clés personnelles déjà saisies (Groq/Gemini) sont conservées.
+- Le webview n'a plus aucun accès réseau (`connect-src 'none'`) : tous les appels passent par l'extension.
+- CI : scan bloquant des motifs de clés réelles dans `src/` et `dist/`.
+
+### Changed — moteur IA réécrit (src/core/*)
+- Fournisseurs **100 % gratuits** (free tiers permanents) : Groq, Google Gemini (AI Studio), GitHub Models, Mistral (Experiment), OpenRouter (`:free`), Ollama local ; MyMemory en dernier recours.
+- **Découverte automatique des modèles** (`/models`) et classement : fin des appels vers des modèles retirés (Mixtral 8x7B, Gemma2 9B, Gemini 1.5 Flash/Pro) qui ralentissaient chaque lot.
+- **Exécution parallèle** sur des « lanes » (fournisseur × clé × modèle) avec RPM, concurrence, Retry-After et failover — remplace la boucle séquentielle.
+- Bug v3 corrigé : les variantes `__builtinN` envoyaient des noms de modèles invalides (`llama-3.3-70b-versatile__builtin1`) → 400 systématiques.
+- Lots dimensionnés en caractères, clés courtes, `response_format: json_object`, timeouts.
+- La passe « review » complète est remplacée par une **réparation ciblée** des seules unités qui échouent la validation.
+
+### Added — apprentissage & terminologie BC
+- **Mémoire persistante** par langue (stockage global VS Code) utilisée par Translate, Refresh et le Studio.
+- **Terminologie officielle Microsoft** importée automatiquement depuis `.alpackages` (toutes langues), injectée comme terminologie obligatoire par lot + exemples few-shot similaires.
+- **Apprentissage des corrections** : toute modification d'une proposition IA dans le Studio est apprise (priorité maximale) et partagée via `.bcxlf/memory.<lang>.json`.
+- Apprentissage des fichiers XLF déjà traduits du projet.
+- Contexte BC depuis les notes du compilateur AL : Caption, ToolTip, OptionCaption (nombre de valeurs vérifié), Label, MaxLength (`maxwidth`).
+- Refresh = synchronisation type NAB (unités ajoutées/supprimées, source modifiée → `needs-review-translation`).
+- Unités encore invalides marquées `needs-review-translation`.
+- Commandes : *Manage Free AI Keys* (création de clé guidée + test), *Import Official Microsoft Translations*, *Show Providers & Memory Status*.
+- `bcxlf-glossary.json` accepte un format par langue.
+- 15 tests `node --test`, dont un pipeline complet contre une API simulée.
+
+### Fixed
+- Raccourci `Ctrl+Shift+X` (conflit avec la vue Extensions de VS Code) → `Ctrl+Alt+X`.
+- Glossaire FR intégré : « General Journal » → *Feuille comptabilité*, « Posted Invoice » → *Facture enregistrée*, « Location » → *Magasin* (cohérent avec la localisation Microsoft).
+- Validation « Caption » jamais exécutée (propriété non renseignée en v3).
+
 ## [3.0.3] — 2026-07-16
 
 ### Fixed

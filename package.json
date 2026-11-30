@@ -1,8 +1,8 @@
 {
   "name": "bc-xlf-studio",
-  "displayName": "BC XLF Studio — AI Translator for Business Central",
-  "description": "Traduction professionnelle des fichiers XLF/XLIFF pour Dynamics 365 Business Central. Glossaire officiel Microsoft, Translation Memory auto-alimentée depuis .alpackages, cascade IA Groq → Gemini → MyMemory. Créé par Safwene Laajimi.",
-  "version": "3.0.3",
+  "displayName": "BC XLF Studio — Free AI Translator for Business Central",
+  "description": "Traduction XLF/XLIFF pour Dynamics 365 Business Central avec IA 100 % gratuite (Groq, Gemini, GitHub Models, Mistral, OpenRouter :free, Ollama) en parallèle, terminologie officielle Microsoft apprise depuis .alpackages et mémoire qui apprend de vos corrections. Créé par Safwene Laajimi.",
+  "version": "4.0.0",
   "publisher": "SafweneLaajimi",
   "author": {
     "name": "Safwene Laajimi",
@@ -27,19 +27,17 @@
     "xliff",
     "business central",
     "al",
-    "translation",
     "dynamics 365",
+    "translation",
     "localization",
-    "i18n",
-    "nab al tool",
-    "bc translator",
-    "xliff translator"
+    "free ai",
+    "groq",
+    "gemini",
+    "translation memory",
+    "nab al tool"
   ],
   "activationEvents": [
-    "workspaceContains:**/translations/*.xlf",
-    "onCommand:bcxlf.translate",
-    "onCommand:bcxlf.refresh",
-    "onCommand:bcxlf.openStudio"
+    "workspaceContains:**/translations/*.xlf"
   ],
   "main": "./dist/extension.js",
   "contributes": {
@@ -58,21 +56,33 @@
       },
       {
         "command": "bcxlf.refresh",
-        "title": "Refresh XLF Translations",
+        "title": "Refresh XLF Translations (sync + translate new)",
         "category": "BC XLF Studio",
         "icon": "$(sync)"
       },
       {
-        "command": "bcxlf.createGlossary",
-        "title": "Create Glossary File",
+        "command": "bcxlf.manageApiKeys",
+        "title": "Manage Free AI Keys",
+        "category": "BC XLF Studio",
+        "icon": "$(key)"
+      },
+      {
+        "command": "bcxlf.importMicrosoftTm",
+        "title": "Import Official Microsoft Translations (.alpackages)",
         "category": "BC XLF Studio",
         "icon": "$(book)"
       },
       {
-        "command": "bcxlf.manageApiKeys",
-        "title": "Manage API Keys (Groq/Gemini)",
+        "command": "bcxlf.createGlossary",
+        "title": "Create / Open Project Glossary",
         "category": "BC XLF Studio",
-        "icon": "$(key)"
+        "icon": "$(symbol-key)"
+      },
+      {
+        "command": "bcxlf.showStatus",
+        "title": "Show Providers & Memory Status",
+        "category": "BC XLF Studio",
+        "icon": "$(pulse)"
       }
     ],
     "configuration": {
@@ -81,28 +91,107 @@
         "bcXlfStudio.defaultLanguage": {
           "type": "string",
           "default": "",
-          "description": "Default target language code (e.g. fr-FR, ar-TN). Leave empty to always prompt.",
-          "markdownDescription": "Default target language code (e.g. `fr-FR`, `ar-TN`, `de-DE`). Leave empty to always show language picker."
+          "markdownDescription": "Langue cible par défaut (ex. `fr-FR`). Vide = toujours demander."
+        },
+        "bcXlfStudio.providers.order": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "groq",
+              "gemini",
+              "github",
+              "mistral",
+              "openrouter",
+              "ollama"
+            ]
+          },
+          "default": [
+            "groq",
+            "gemini",
+            "github",
+            "mistral",
+            "openrouter",
+            "ollama"
+          ],
+          "markdownDescription": "Priorité des fournisseurs gratuits. Tous ceux qui ont une clé sont utilisés **en parallèle** ; l'ordre départage quand plusieurs sont libres."
+        },
+        "bcXlfStudio.providers.models": {
+          "type": "object",
+          "default": {},
+          "markdownDescription": "Forcer des modèles par fournisseur (sinon découverte automatique). Ex. `{ \"groq\": \"openai/gpt-oss-120b,llama-3.3-70b-versatile\" }`"
+        },
+        "bcXlfStudio.providers.ollama.enabled": {
+          "type": "boolean",
+          "default": false,
+          "description": "Utiliser Ollama local (100 % gratuit, hors-ligne)."
+        },
+        "bcXlfStudio.providers.ollama.baseUrl": {
+          "type": "string",
+          "default": "http://localhost:11434/v1",
+          "description": "URL OpenAI-compatible d'Ollama."
+        },
+        "bcXlfStudio.maxParallelRequests": {
+          "type": "number",
+          "default": 8,
+          "minimum": 1,
+          "maximum": 24,
+          "description": "Nombre maximum de requêtes IA simultanées (tous fournisseurs confondus)."
         },
         "bcXlfStudio.batchSize": {
           "type": "number",
-          "default": 40,
-          "minimum": 10,
-          "maximum": 80,
-          "description": "Number of XLF units sent per API batch (10-80). Higher = fewer requests but may hit token limits."
+          "default": 35,
+          "minimum": 5,
+          "maximum": 60,
+          "description": "Unités max par requête (la taille réelle est aussi limitée en caractères)."
         },
-        "bcXlfStudio.autoReview": {
+        "bcXlfStudio.autoRepair": {
           "type": "boolean",
           "default": true,
-          "description": "After each translation, automatically run an AI review pass to silently improve quality. Disable to skip the review step."
+          "description": "Re-demander à l'IA uniquement les unités qui échouent la validation (placeholders, &, OptionCaption…)."
+        },
+        "bcXlfStudio.learning.fewShotExamples": {
+          "type": "number",
+          "default": 3,
+          "minimum": 0,
+          "maximum": 8,
+          "description": "Exemples similaires (mémoire officielle/validée) injectés par chaîne."
+        },
+        "bcXlfStudio.learning.reuseAiTranslations": {
+          "type": "boolean",
+          "default": true,
+          "description": "Réutiliser les traductions IA déjà validées par la mémoire pour les chaînes identiques (cohérence)."
+        },
+        "bcXlfStudio.learnFromExistingTranslations": {
+          "type": "boolean",
+          "default": true,
+          "description": "Apprendre des fichiers XLF déjà traduits du projet."
+        },
+        "bcXlfStudio.alpackagesFolders": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "Dossiers supplémentaires contenant des Microsoft_*.app (en plus de .alpackages du workspace)."
+        },
+        "bcXlfStudio.fallback.myMemory": {
+          "type": "boolean",
+          "default": true,
+          "description": "Dernier recours gratuit sans clé : MyMemory (marqué « à revoir »)."
+        },
+        "bcXlfStudio.fallback.myMemoryEmail": {
+          "type": "string",
+          "default": "",
+          "description": "E-mail optionnel pour MyMemory (quota gratuit plus élevé)."
         }
       }
     },
     "keybindings": [
       {
         "command": "bcxlf.openStudio",
-        "key": "ctrl+shift+x",
-        "mac": "cmd+shift+x",
+        "key": "ctrl+alt+x",
+        "mac": "cmd+alt+x",
         "when": "workspaceFolderCount > 0"
       }
     ],
@@ -135,21 +224,29 @@
           "command": "bcxlf.refresh"
         },
         {
+          "command": "bcxlf.manageApiKeys"
+        },
+        {
+          "command": "bcxlf.importMicrosoftTm"
+        },
+        {
           "command": "bcxlf.createGlossary"
+        },
+        {
+          "command": "bcxlf.showStatus"
         }
       ]
     }
   },
   "scripts": {
-    "build": "esbuild src/extension.js --bundle --minify --platform=node --external:vscode --outfile=dist/extension.js && cp src/webview/panel.html dist/webview/panel.html",
-    "test": "node test/fixAccelerator.test.js",
-    "package": "npm run build && bash scripts/package.sh"
+    "build": "esbuild src/extension.js --bundle --minify --platform=node --target=node18 --external:vscode --outfile=dist/extension.js && node scripts/copy-webview.js",
+    "test": "node --test test/*.test.js",
+    "package": "npm run build && bash scripts/package.sh",
+    "vscode:prepublish": "npm run build"
   },
   "devDependencies": {
-    "esbuild": "^0.21.0"
-  },
-  "dependencies": {
-    "fast-xml-parser": "^4.3.4"
+    "esbuild": "^0.21.0",
+    "@vscode/vsce": "^3.2.0"
   },
   "readme": "README.md",
   "bugs": {
