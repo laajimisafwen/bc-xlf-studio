@@ -5,3 +5,7 @@ scripts/**
 release/**
 node_modules/**
 .gitignore
+.bcxlf/**
+ARCHITECTURE.md
+PUBLISHING.md
+package-lock.json

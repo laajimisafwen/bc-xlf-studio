@@ -1,0 +1,22 @@
+name: CI
+on:
+  push:
+    branches: ['**']
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm ci || npm i
+      - name: Secret scan (no API key may ever be committed)
+        run: |
+          if grep -rEn "gsk_[A-Za-z0-9]{40,}|AIzaSy[A-Za-z0-9_-]{33}|github_pat_[A-Za-z0-9_]{60,}|sk-or-v1-[a-f0-9]{40,}" src dist test; then
+            echo "::error::API key pattern found"; exit 1; fi
+      - run: npm test
+      - run: npm run build
+      - run: bash scripts/package.sh
+      - uses: actions/upload-artifact@v4
+        with: { name: vsix, path: release/*.vsix, retention-days: 30 }

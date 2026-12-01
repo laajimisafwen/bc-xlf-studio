@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data: https:; connect-src https://api.groq.com https://generativelanguage.googleapis.com https://api.mymemory.translated.net;"/>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data: https:; connect-src 'none';"/>
 <title>BC XLF Studio</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -211,7 +211,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
 <!-- Header -->
 <div id="header">
   <div id="logo"><span>B</span><span>C</span><span>&nbsp;</span><span>X</span><span>L</span><span>F</span></div>
-  <div id="logo-sub">Studio v3.0 — by Safwene Laajimi</div>
+  <div id="logo-sub">Studio v4.0 — by Safwene Laajimi</div>
   <div id="header-right">
     <button class="hbtn" id="btn-open-file">📂 Open XLF</button>
     <a href="https://www.linkedin.com/in/laajimisafwene" target="_blank" rel="noopener" title="Créé par Safwene Laajimi — LinkedIn" style="margin-left:auto;font-size:11px;color:var(--text3,#888);text-decoration:none;white-space:nowrap;align-self:center">Créé par <b>Safwene Laajimi</b> · in</a>
@@ -327,7 +327,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
 <div id="glossary-panel">
   <input class="glos-search" id="glos-search" placeholder="Search terms…"/>
   <div id="lang-select-row" style="display:flex;gap:8px;margin-bottom:8px;align-items:center">
-    <span style="font-size:11px;color:var(--text3)">Show translations for:</span>
+    <span style="font-size:11px;color:var(--text3)">Glossaire intégré (secours) — la terminologie Microsoft importée de .alpackages est prioritaire. Show translations for:</span>
     <select id="glos-lang" style="background:var(--bg3);border:1px solid var(--border);color:var(--text);padding:3px 8px;border-radius:4px;font-size:12px">
       <option value="fr">French (fr-FR)</option>
       <option value="de">German (de-DE)</option>
@@ -349,23 +349,13 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
 <!-- ── API KEYS TAB ── -->
 <div id="apikeys-panel">
   <div class="api-section">
-    <div class="api-section-title">🤖 Groq API Keys</div>
-    <div class="api-note" style="margin-bottom:10px">The built-in keys are used first. Add extra keys here as fallback — they are tried in order when the primary keys hit rate limits.</div>
-    <div id="groq-keys-list"></div>
-    <button class="hbtn" id="btn-add-groq" style="margin-top:6px">+ Add Groq Key</button>
+    <div class="api-section-title">🆓 Fournisseurs IA 100 % gratuits</div>
+    <div class="api-note">Aucune clé n'est fournie avec l'extension : crée la tienne gratuitement (1 minute, sans carte bancaire), colle-la ici. Elles sont stockées chiffrées dans VS Code SecretStorage et utilisées <b>en parallèle</b>. Plus tu actives de fournisseurs, plus la traduction est rapide.</div>
   </div>
+  <div id="providers-list"></div>
   <div class="api-section">
-    <div class="api-section-title">✨ Gemini API Keys</div>
-    <div class="api-note" style="margin-bottom:10px">Extra Gemini keys used as additional fallback after Groq keys are exhausted.</div>
-    <div id="gemini-keys-list"></div>
-    <button class="hbtn" id="btn-add-gemini" style="margin-top:6px">+ Add Gemini Key</button>
-  </div>
-  <div class="api-section">
-    <div class="api-section-title">ℹ️ Translation cascade</div>
-    <div class="api-note">
-      <b>Order:</b> Built-in Groq keys → Your extra Groq keys → Built-in Gemini → Your extra Gemini keys → MyMemory (free fallback)<br><br>
-      Keys are stored locally in VS Code's secure storage and never sent anywhere except the respective API endpoint.
-    </div>
+    <div class="api-section-title">🧠 Apprentissage</div>
+    <div class="api-note" id="memory-note">Chaque correction que tu fais dans l'éditeur est apprise (mémoire + <code>.bcxlf/memory.&lt;lang&gt;.json</code> à committer pour partager avec l'équipe). Les traductions officielles Microsoft de <code>.alpackages</code> deviennent la terminologie obligatoire.</div>
   </div>
 </div>
 
@@ -609,120 +599,11 @@ const BC_GLOSSARY = [
   {en:'Service Order',fr:'Commande service',de:'Serviceauftrag',es:'Pedido de servicio',it:'Ordine di assistenza',nl:'Serviceorder',ar:'أمر خدمة',pt:'Ordem de serviço',zh:'服务订单',tr:'Servis Siparişi',cat:'Service'},
 ];
 
-// ── Translation Memory (IndexedDB) ───────────────────────────
-let tmDB = null;
-const TM_DB = 'bcxlf-tm';
-const TM_STORE = 'pairs';
-
-function openTM() {
-  return new Promise((res, rej) => {
-    const req = indexedDB.open(TM_DB, 1);
-    req.onupgradeneeded = e => {
-      const db = e.target.result;
-      if (!db.objectStoreNames.contains(TM_STORE)) {
-        const s = db.createObjectStore(TM_STORE, {keyPath:'id'});
-        s.createIndex('src','sourceText',{unique:false});
-        s.createIndex('lang','langPair',{unique:false});
-      }
-    };
-    req.onerror = () => { console.warn('[BC XLF TM] IndexedDB unavailable (private mode?)'); res(null); };
-    req.onsuccess = e => { tmDB = e.target.result; res(tmDB); };
-    req.onerror = e => rej(e);
-  });
-}
-
-function tmKey(langPair, sourceText) {
-  return langPair + '|' + sourceText;
-}
-
-async function tmSave(langPair, sourceText, targetText) {
-  if (!tmDB || !sourceText.trim() || !targetText.trim()) return;
-  try { return new Promise(res => {
-    const tx = tmDB.transaction(TM_STORE, 'readwrite');
-    tx.objectStore(TM_STORE).put({id: tmKey(langPair, sourceText), langPair, sourceText, targetText, ts: Date.now()});
-    tx.oncomplete = () => res();
-  });
-  } catch(e) { console.warn("[BC XLF TM] tmSave failed (private mode?):", e); }
-}
-
-function tmBulkSave(langPair, pairs) {
-  if (!tmDB || !pairs.length) return Promise.resolve();
-  return new Promise(res => {
-    const tx = tmDB.transaction(TM_STORE, 'readwrite');
-    const store = tx.objectStore(TM_STORE);
-    for (const [src, tgt] of pairs) {
-      if (src && tgt) store.put({id: tmKey(langPair, src), langPair, sourceText: src, targetText: tgt, ts: Date.now()});
-    }
-    tx.oncomplete = () => res();
-    tx.onerror = () => res();
-  });
-}
-
-// Exact TM lookup (used to pre-translate with official Microsoft pairs)
-function tmExact(langPair, sourceText) {
-  if (!tmDB || !sourceText) return Promise.resolve(null);
-  return new Promise(res => {
-    try {
-      const req = tmDB.transaction(TM_STORE, 'readonly').objectStore(TM_STORE).get(tmKey(langPair, sourceText));
-      req.onsuccess = () => res(req.result ? req.result.targetText : null);
-      req.onerror = () => res(null);
-    } catch { res(null); }
-  });
-}
-
-async function tmLookup(langPair, sourceText, limit=5) {
-  if (!tmDB || !sourceText.trim()) return [];
-  return new Promise(res => {
-    const tx = tmDB.transaction(TM_STORE, 'readonly');
-    const req = tx.objectStore(TM_STORE).index('lang').getAll(langPair);
-    req.onsuccess = e => {
-      const all = e.target.result || [];
-      // Fuzzy: compute similarity score
-      const src = sourceText.toLowerCase();
-      const scored = all.map(r => ({...r, score: fuzzyScore(src, r.sourceText.toLowerCase())}))
-        .filter(r => r.score > 0.4)
-        .sort((a,b) => b.score - a.score)
-        .slice(0, limit);
-      res(scored);
-    };
-    req.onerror = () => res([]);
-  });
-}
-
-async function tmCount() {
-  if (!tmDB) return 0;
-  return new Promise(res => {
-    const tx = tmDB.transaction(TM_STORE, 'readonly');
-    const req = tx.objectStore(TM_STORE).count();
-    req.onsuccess = e => res(e.target.result);
-    req.onerror = () => res(0);
-  });
-}
-
-// ── Fuzzy matching (Levenshtein-based similarity) ─────────────
-function fuzzyScore(a, b) {
-  if (a === b) return 1;
-  if (!a || !b) return 0;
-  // Token overlap for long strings
-  const tokA = new Set(a.split(/\s+/));
-  const tokB = new Set(b.split(/\s+/));
-  const inter = [...tokA].filter(t => tokB.has(t)).length;
-  const union = new Set([...tokA, ...tokB]).size;
-  const jaccard = union > 0 ? inter / union : 0;
-  // Levenshtein for short strings
-  const maxLen = Math.max(a.length, b.length);
-  if (maxLen > 100) return jaccard;
-  const lev = levenshtein(a.slice(0,60), b.slice(0,60));
-  const levSim = 1 - lev / Math.max(a.slice(0,60).length, b.slice(0,60).length);
-  return Math.max(jaccard, levSim * 0.9);
-}
-
-function levenshtein(a, b) {
-  const m = a.length, n = b.length;
-  const dp = Array.from({length: m+1}, (_,i) => Array.from({length: n+1}, (_,j) => i===0?j:j===0?i:0));
-  for (let i=1;i<=m;i++) for (let j=1;j<=n;j++)
-    dp[i][j] = a[i-1]===b[j-1] ? dp[i-1][j-1] : 1+Math.min(dp[i-1][j],dp[i][j-1],dp[i-1][j-1]);
-  return dp[m][n];
+// ── Translation Memory: lives in the extension host (persistent, learning) ──
+let memoryInfo = {size:0};
+const pendingSuggest = new Map();
+function requestSuggestions(u) {
+  vscode.postMessage({type:'tmSuggest', id:u.id, source:u.source||''});
 }
 
 // ── Validation engine ─────────────────────────────────────────
@@ -761,9 +642,15 @@ function validateUnit(unit) {
     if (ratio > 3.5) errors.push({type:'warning', msg:`Target unusually long (${(ratio).toFixed(1)}x source)`});
     if (ratio < 0.2) errors.push({type:'warning', msg:`Target unusually short (${(ratio).toFixed(1)}x source)`});
   }
-  // Caption length (BC max ~50)
-  if (unit.property === 'Caption' && tgt.length > 50)
-    errors.push({type:'warning', msg:`Caption exceeds 50 chars (${tgt.length})`});
+  // BC context rules
+  if (unit.property === 'OptionCaption') {
+    const n = (src.match(/,/g)||[]).length, m = (tgt.match(/,/g)||[]).length;
+    if (n !== m) errors.push({type:'error', msg:`OptionCaption: ${n+1} values expected, ${m+1} found`});
+  }
+  if (unit.maxLength && tgt.length > unit.maxLength)
+    errors.push({type:'error', msg:`Exceeds MaxLength ${unit.maxLength} (${tgt.length})`});
+  if (unit.property === 'Caption' && tgt.length > 80)
+    errors.push({type:'warning', msg:`Caption is long (${tgt.length} chars)`});
   // Trailing space consistency
   if (src.endsWith(' ') && !tgt.endsWith(' '))
     errors.push({type:'warning', msg:'Source has trailing space, target does not'});
@@ -863,7 +750,7 @@ function buildRow(u, i) {
   div.style.height = ROW_HEIGHT + 'px';
 
   const state = u.target && u.target.trim() ? (u.state || 'translated') : 'pending';
-  const stateClass = state === 'translated' || state === 'final' ? 'state-translated' : state === 'needs-review' ? 'state-review' : 'state-pending';
+  const stateClass = state === 'translated' || state === 'final' ? 'state-translated' : String(state).startsWith('needs-review') ? 'state-review' : 'state-pending';
   const errIcon = u.errors && u.errors.some(e=>e.type==='error') ? '<span class="err-icon" title="Error">⚠</span>' : u.errors && u.errors.some(e=>e.type==='warning') ? '<span class="warn-icon" title="Warning">⚡</span>' : '';
 
   div.innerHTML = `
@@ -960,8 +847,7 @@ function commitEdit() {
     u.target = newVal;
     u.state = newVal.trim() ? 'translated' : 'needs-translation';
     isDirty = true;
-    // Save to TM
-    if (newVal.trim() && langCode) tmSave(`en-${langCode}`, u.source, newVal);
+    u.userEdited = true; // learnt as a correction on Save/Export
   }
   editingId = null;
   renderedStart = -1;
@@ -1052,41 +938,37 @@ async function updateSidePanel(u, i) {
     errDiv.innerHTML = errs.map(e => `<div class="err-item"><span class="${e.type==='error'?'err-type-e':'err-type-w'}">${e.type==='error'?'⚠':'⚡'}</span><span>${esc(e.msg)}</span></div>`).join('');
   }
 
-  // TM suggestions
-  const tmDiv = document.getElementById('d-tm');
-  tmDiv.innerHTML = '<span style="color:var(--text3);font-size:11px">Loading…</span>';
-  const sugs = await tmLookup(`en-${langCode}`, u.source || '');
-  if (sugs.length === 0) {
-    tmDiv.innerHTML = '<span style="color:var(--text3);font-size:11px">No TM matches</span>';
-  } else {
-    tmDiv.innerHTML = sugs.map(s => `<div class="tm-suggestion" data-val="${esc(s.targetText)}">
-      <span>${esc(s.targetText.slice(0,60))}${s.targetText.length>60?'…':''}</span>
-      <span class="tm-score">${Math.round(s.score*100)}%</span>
-    </div>`).join('');
-    tmDiv.querySelectorAll('.tm-suggestion').forEach(el => {
-      el.onclick = () => { applyTMSuggestion(u, el.dataset.val); };
-    });
-  }
+  // TM + terminology suggestions come from the extension (persistent memory)
+  document.getElementById('d-tm').innerHTML = '<span style="color:var(--text3);font-size:11px">Loading…</span>';
+  document.getElementById('d-glos').innerHTML = '';
+  requestSuggestions(u);
+}
 
-  // Glossary matches
+function renderSuggestions(msg) {
+  const u = allUnits.find(x => x.id === msg.id);
+  if (!u || selectedIdx === null || filteredUnits[selectedIdx] !== u) return;
+  const ORIGIN = {user:'✔ validé', project:'projet', ms:'Microsoft', ai:'IA'};
+  const tmDiv = document.getElementById('d-tm');
+  const sugs = msg.items || [];
+  tmDiv.innerHTML = sugs.length ? sugs.map(s => `<div class="tm-suggestion" data-val="${esc(s.t)}" title="${esc(s.s)}">
+      <span>${esc(s.t.slice(0,70))}${s.t.length>70?'…':''}</span>
+      <span class="tm-score">${Math.round(s.score*100)}% · ${ORIGIN[s.o]||s.o}</span>
+    </div>`).join('') : '<span style="color:var(--text3);font-size:11px">No TM matches</span>';
+  tmDiv.querySelectorAll('.tm-suggestion').forEach(el => { el.onclick = () => applyTMSuggestion(u, el.dataset.val); });
   const glosDiv = document.getElementById('d-glos');
-  const matches = glossaryMatches(u.source || '');
-  if (matches.length === 0) {
-    glosDiv.innerHTML = '<span style="color:var(--text3);font-size:11px">No glossary matches</span>';
-  } else {
-    glosDiv.innerHTML = matches.map(m => `<div class="glos-item" data-val="${esc(m.translation)}">
-      <div class="glos-src">${esc(m.term)}</div>
+  const matches = msg.glossary || [];
+  glosDiv.innerHTML = matches.length ? matches.map(m => `<div class="glos-item" data-val="${esc(m.translation.split(' | ')[0])}">
+      <div class="glos-src">${esc(m.term)} <span style="opacity:.6">(${esc(m.origin==='ms'?'Microsoft':m.origin)})</span></div>
       <div class="glos-tgt">${esc(m.translation)}</div>
-    </div>`).join('');
-    glosDiv.querySelectorAll('.glos-item').forEach(el => {
-      el.onclick = () => { applyTMSuggestion(u, el.dataset.val); };
-    });
-  }
+    </div>`).join('') : '<span style="color:var(--text3);font-size:11px">No terminology matches</span>';
+  glosDiv.querySelectorAll('.glos-item').forEach(el => { el.onclick = () => applyTMSuggestion(u, el.dataset.val); });
 }
 
 function applyTMSuggestion(u, val) {
-  u.target = val;
+  u.target = fixAccelerator(u.source, val);
   u.state = 'translated';
+  u.userEdited = true;
+  u.errors = validateUnit(u);
   isDirty = true;
   editingId = null;
   renderedStart = -1;
@@ -1100,7 +982,7 @@ function refreshStats() {
   const total = allUnits.length;
   const translated = allUnits.filter(u => u.target && u.target.trim() && u.state !== 'needs-translation').length;
   const pending = total - translated;
-  const review = allUnits.filter(u => u.state === 'needs-review' || (u.errors||[]).some(e=>e.type==='warning')).length;
+  const review = allUnits.filter(u => String(u.state||'').startsWith('needs-review') || (u.errors||[]).some(e=>e.type==='warning')).length;
   const errCount = allUnits.filter(u => (u.errors||[]).some(e=>e.type==='error')).length;
   const pct = total > 0 ? Math.round(translated / total * 100) : 0;
 
@@ -1131,7 +1013,7 @@ function applyFilter() {
   let units = allUnits;
   if (currentFilter === 'pending') units = units.filter(u => !u.target || !u.target.trim() || u.state === 'needs-translation');
   else if (currentFilter === 'translated') units = units.filter(u => u.target && u.target.trim() && u.state !== 'needs-translation');
-  else if (currentFilter === 'review') units = units.filter(u => u.state === 'needs-review' || (u.errors||[]).some(e => e.type === 'warning'));
+  else if (currentFilter === 'review') units = units.filter(u => String(u.state||'').startsWith('needs-review') || (u.errors||[]).some(e => e.type === 'warning'));
   else if (currentFilter === 'errors') units = units.filter(u => (u.errors||[]).some(e => e.type === 'error'));
   if (currentSearch) {
     try {
@@ -1174,87 +1056,40 @@ function renderGlossaryTable(search) {
     });
 }
 
-// ── API Keys panel ────────────────────────────────────────────
-let extraGroqKeys = [];
-let extraGeminiKeys = [];
-
+// ── Free AI providers panel ───────────────────────────────────
+let providers = [];
 function renderApiKeysPanel() {
-  renderKeyList('groq-keys-list', extraGroqKeys, 'groq');
-  renderKeyList('gemini-keys-list', extraGeminiKeys, 'gemini');
-}
-
-function renderKeyList(containerId, keys, type) {
-  const c = document.getElementById(containerId);
+  const c = document.getElementById('providers-list');
+  if (!c) return;
   c.innerHTML = '';
-  keys.forEach((k, i) => {
-    const row = document.createElement('div');
-    row.className = 'api-key-row';
-    row.innerHTML = `<span class="api-key-label">Key ${i+1}</span>
-      <input class="api-key-input" type="password" placeholder="Enter API key…"/>
-      <button class="hbtn test-key-btn" style="padding:4px 8px;font-size:11px;color:var(--blue)" data-i="${i}" data-type="${type}">⚡ Test</button>
-      <button class="hbtn del-key-btn" style="padding:4px 8px;font-size:11px;color:var(--red)" data-i="${i}" data-type="${type}">✕</button>`;
-    // Set value via DOM property to avoid HTML encoding of special chars
-    row.querySelector('input').value = k || '';
-    const inp = row.querySelector('input');
-    inp.addEventListener('input', e => { keys[i] = e.target.value; });
-    inp.addEventListener('change', e => { keys[i] = e.target.value; syncKeys(); notify('🔑 API key saved', 'success', 1800); });
-    const delBtn = row.querySelector('.del-key-btn');
-    const testBtn = row.querySelector('.test-key-btn');
-    if (delBtn) delBtn.addEventListener('click', e => {
-      const idx = parseInt(e.target.closest('button').dataset.i);
-      keys.splice(idx, 1);
-      renderApiKeysPanel();
-      syncKeys();
+  providers.forEach(p => {
+    const box = document.createElement('div');
+    box.className = 'api-section';
+    const keysHtml = p.keys.map((k,i) => `<div class="api-key-row"><span class="api-key-label">Clé ${i+1}</span>
+        <code style="flex:1;font-size:11px">${esc(k)}</code>
+        <button class="hbtn" data-act="test" data-i="${i}" style="padding:3px 8px;font-size:11px">⚡ Test</button>
+        <button class="hbtn" data-act="del" data-i="${i}" style="padding:3px 8px;font-size:11px;color:var(--red)">✕</button></div>`).join('');
+    box.innerHTML = `<div class="api-section-title">${p.enabled ? '🟢' : '⚪'} ${esc(p.label)}
+        <button class="hbtn" data-act="open" style="margin-left:auto;padding:3px 8px;font-size:11px">${p.needsKey ? '🔑 Créer une clé gratuite' : '⬇ Installer'}</button></div>
+      <div class="api-note" style="margin-bottom:8px">${esc(p.freeNote)}</div>
+      ${p.needsKey ? keysHtml + `<div class="api-key-row"><input class="api-key-input" type="password" placeholder="Coller une clé ${esc(p.keyHint)}"/>
+        <button class="hbtn primary" data-act="add" style="padding:4px 10px;font-size:11px">+ Ajouter</button></div>`
+        : `<label style="font-size:12px"><input type="checkbox" data-act="toggle" ${p.enabled?'checked':''}/> Activer Ollama local</label>`}
+      <div class="key-result" style="font-size:11px;margin-top:4px"></div>`;
+    box.querySelectorAll('[data-act]').forEach(el => {
+      const act = el.dataset.act;
+      const handler = () => {
+        if (act === 'open') vscode.postMessage({type:'openUrl', url:p.signup});
+        if (act === 'add') { const inp = box.querySelector('.api-key-input'); if (inp.value.trim()) { box.querySelector('.key-result').textContent = '⏳ Test de la clé…'; vscode.postMessage({type:'addKey', provider:p.id, key:inp.value.trim()}); inp.value=''; } }
+        if (act === 'del') vscode.postMessage({type:'deleteKey', provider:p.id, index:+el.dataset.i});
+        if (act === 'test') { box.querySelector('.key-result').textContent = '⏳ Test…'; vscode.postMessage({type:'testKey', provider:p.id, index:+el.dataset.i}); }
+      };
+      if (act === 'toggle') el.addEventListener('change', () => vscode.postMessage({type:'toggleOllama', enabled:el.checked}));
+      else el.addEventListener('click', handler);
     });
-    if (testBtn && type === 'groq') {
-      testBtn.addEventListener('click', async e => {
-        const idx = parseInt(e.target.closest('button').dataset.i);
-        const key = keys[idx];
-        if (!key || !key.trim()) { notify('⚠️ Enter a key first', 'error', 2000); return; }
-        testBtn.textContent = '⏳'; testBtn.disabled = true;
-        try {
-          const r = await fetch('https://api.groq.com/openai/v1/models', {
-            headers: { 'Authorization': 'Bearer ' + key.trim() },
-            signal: AbortSignal.timeout(8000)
-          });
-          if (r.ok) { notify('✅ Groq key valid!', 'success', 3000); testBtn.textContent = '✓'; testBtn.style.color = 'var(--green)'; }
-          else { const err = await r.text().catch(() => ''); notify('❌ Groq key invalid — status ' + r.status, 'error', 4000); testBtn.textContent = '✗'; }
-        } catch(err) {
-          if (err?.name === 'TimeoutError') notify('❌ Timeout — check your internet connection', 'error', 4000);
-          else if (err?.name === 'TypeError') notify('❌ Network blocked — check VS Code CSP settings', 'error', 5000);
-          else notify('❌ Error: ' + (err?.message || 'unknown'), 'error', 4000);
-          testBtn.textContent = '?';
-        }
-        setTimeout(() => { testBtn.textContent = '⚡ Test'; testBtn.disabled = false; testBtn.style.color = ''; }, 3500);
-      });
-    }
-    if (testBtn && type === 'gemini') {
-      testBtn.addEventListener('click', async e => {
-        const idx = parseInt(e.target.closest('button').dataset.i);
-        const key = keys[idx];
-        if (!key || !key.trim()) { notify('⚠️ Enter a key first', 'error', 2000); return; }
-        testBtn.textContent = '⏳'; testBtn.disabled = true;
-        try {
-          const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?key=' + encodeURIComponent(key.trim()), {
-            signal: AbortSignal.timeout(8000)
-          });
-          if (r.ok) { notify('✅ Gemini key valid!', 'success', 3000); testBtn.textContent = '✓'; testBtn.style.color = 'var(--green)'; }
-          else { notify('❌ Gemini key invalid — status ' + r.status, 'error', 4000); testBtn.textContent = '✗'; }
-        } catch(err) {
-          if (err?.name === 'TimeoutError') notify('❌ Timeout — check your internet connection', 'error', 4000);
-          else if (err?.name === 'TypeError') notify('❌ Network blocked — check VS Code CSP settings', 'error', 5000);
-          else notify('❌ Error: ' + (err?.message || 'unknown'), 'error', 4000);
-          testBtn.textContent = '?';
-        }
-        setTimeout(() => { testBtn.textContent = '⚡ Test'; testBtn.disabled = false; testBtn.style.color = ''; }, 3500);
-      });
-    }
-    c.appendChild(row);
+    box.dataset.provider = p.id;
+    c.appendChild(box);
   });
-}
-
-function syncKeys() {
-  vscode.postMessage({type: 'saveExtraKeys', groqKeys: extraGroqKeys, geminiKeys: extraGeminiKeys});
 }
 
 // ── Notifications ─────────────────────────────────────────────
@@ -1371,49 +1206,15 @@ document.getElementById('btn-import-tm').addEventListener('click', () => {
   vscode.postMessage({type: 'autoImportTm', lang: langCode || 'fr-FR'});
 });
 
-document.getElementById('btn-translate-pending').addEventListener('click', async () => {
+document.getElementById('btn-translate-pending').addEventListener('click', () => {
   commitEdit();
   const NAB_RE = /^\[NAB:/i;
-  let pending = allUnits.filter(u => !u.target || !u.target.trim() || NAB_RE.test(u.target.trim()));
+  const pending = allUnits.filter(u => !u.target || !u.target.trim() || NAB_RE.test(u.target.trim()));
   if (pending.length === 0) { notify('✓ No pending units', 'info'); return; }
-  // 1) Exact matches from the official BC glossary — no AI needed, 100% consistent
-  const lang2 = langCode.slice(0,2).toLowerCase();
-  const exact = new Map(BC_GLOSSARY.filter(g => g[lang2]).map(g => [g.en.toLowerCase(), g[lang2]]));
-  let fromGlossary = 0;
-  pending.forEach(u => {
-    const src = (u.source || '').trim();
-    // preserve an accelerator & when matching (e.g. "&New" -> glossary "New")
-    const plain = src.replace(/&(?!&)/g, '');
-    const hit = exact.get(plain.toLowerCase());
-    if (hit) {
-      u.target = src.includes('&') ? fixAccelerator(src, hit) : hit;
-      u.state = 'translated';
-      u.errors = validateUnit(u);
-      tmSave(`en-${langCode}`, u.source, u.target);
-      fromGlossary++;
-    }
-  });
-  // 2) Exact matches from the Translation Memory (incl. imported official Microsoft XLF pairs)
-  let fromTM = 0;
-  pending = pending.filter(u => !u.target || !u.target.trim());
-  await Promise.all(pending.map(async u => {
-    const src = (u.source || '').trim();
-    if (!src) return;
-    const plain = src.replace(/&(?!&)/g, '');
-    let hit = await tmExact(`en-${langCode}`, src);
-    if (!hit && plain !== src) hit = await tmExact(`en-${langCode}`, plain);
-    if (hit) {
-      u.target = src.includes('&') ? fixAccelerator(src, hit) : hit;
-      u.state = 'translated';
-      u.errors = validateUnit(u);
-      fromTM++;
-    }
-  }));
-  if (fromGlossary + fromTM > 0) { isDirty = true; applyFilter(); refreshStats(); }
-  pending = pending.filter(u => !u.target || !u.target.trim());
-  if (pending.length === 0) { notify(`✅ ${fromGlossary} glossaire + ${fromTM} TM officielle — 0 appel IA`, 'success'); return; }
-  notify(`⚡ ${fromGlossary} glossaire + ${fromTM} TM — ${pending.length} via IA…`, 'info', 30000);
-  vscode.postMessage({type: 'translatePending', units: pending, langCode, extraGroqKeys, extraGeminiKeys});
+  const sources = {};
+  pending.forEach(u => { if (u.sourceModified) sources[u.id] = u.source; });
+  notify(`⚡ ${pending.length} unités : mémoire → terminologie Microsoft → IA en parallèle…`, 'info', 30000);
+  vscode.postMessage({type: 'translatePending', ids: pending.map(u => u.id), sources});
 });
 
 document.getElementById('btn-validate-export').addEventListener('click', () => {
@@ -1444,14 +1245,6 @@ document.getElementById('btn-export-xlf').addEventListener('click', () => {
 document.getElementById('glos-search').addEventListener('input', e => renderGlossaryTable(e.target.value));
 document.getElementById('glos-lang').addEventListener('change', () => renderGlossaryTable(document.getElementById('glos-search').value));
 
-document.getElementById('btn-add-groq').addEventListener('click', () => {
-  extraGroqKeys.push('');
-  renderApiKeysPanel();
-});
-document.getElementById('btn-add-gemini').addEventListener('click', () => {
-  extraGeminiKeys.push('');
-  renderApiKeysPanel();
-});
 
 // ── Messages from extension ───────────────────────────────────
 window.addEventListener('message', async e => {
@@ -1468,33 +1261,40 @@ window.addEventListener('message', async e => {
       applyFilter();
       refreshStats();
       document.getElementById('empty-state').style.display = allUnits.length ? 'none' : 'flex';
-      const count = await tmCount();
-      notify(`✓ Loaded ${allUnits.length} units | TM: ${count} pairs`, 'success');
+      memoryInfo = msg.memory || {size:0};
+      notify(`✓ Loaded ${allUnits.length} units | Mémoire : ${memoryInfo.size} paires (${memoryInfo.ms||0} Microsoft, ${memoryInfo.user||0} validées)`, 'success', 4000);
       break;
     }
     case 'translationsReady': {
       const map = msg.translations || {};
       let updated = 0;
       allUnits.forEach(u => {
-        if (map[u.id] && !u.target) {
-          u.target = fixAccelerator(u.source, sanitizeTranslation(map[u.id]));
-          u.state = 'translated';
+        const v = map[u.id];
+        if (v && v.target && (!u.target || /^\[NAB:/i.test(u.target))) {
+          u.target = v.target;
+          u.state = v.state || 'translated';
+          u.origin = v.origin;
+          u.userEdited = false;
           updated++;
-          tmSave(`en-${langCode}`, u.source, u.target);
         }
       });
       allUnits.forEach(u => { u.errors = validateUnit(u); });
       applyFilter();
       refreshStats();
       isDirty = true;
-      notify(`✅ ${updated} units translated`, 'success');
+      notify(msg.summary || `✅ ${updated} units translated`, 'success', 7000);
       break;
     }
-    case 'tmImportChunk': {
-      const lp = 'en-' + (msg.lang || langCode || 'fr-FR');
-      await tmBulkSave(lp, msg.pairs || []);
-      _tmImported += (msg.pairs || []).length;
-      if (_tmImported % 2000 < 250) notify(`📚 Import TM… ${_tmImported} paires`, 'info', 10000);
+    case 'tmSuggestions':
+      renderSuggestions(msg);
+      break;
+    case 'providers':
+      providers = msg.list || [];
+      renderApiKeysPanel();
+      break;
+    case 'keyResult': {
+      const box = document.querySelector(`[data-provider="${msg.provider}"] .key-result`);
+      if (box) { box.textContent = (msg.ok ? '✅ ' : '❌ ') + msg.message; box.style.color = msg.ok ? 'var(--green)' : 'var(--red)'; }
       break;
     }
     case 'tmAutoNone': {
@@ -1503,26 +1303,22 @@ window.addEventListener('message', async e => {
       break;
     }
     case 'tmImportDone': {
-      const count = await tmCount();
-      notify(`✅ ${msg.total} paires officielles importées depuis ${msg.file} — TM: ${count} paires`, 'success', 6000);
+      notify(`📚 ${msg.total} paires officielles apprises (${msg.file}) — mémoire : ${msg.size} paires`, 'success', 6000);
       break;
     }
     case 'savedOk':
-      notify('💾 File saved', 'success');
+      notify('💾 Saved' + (msg.learned ? ` — 🧠 ${msg.learned} correction(s) apprise(s)` : ''), 'success');
+      allUnits.forEach(u => { u.userEdited = false; });
       break;
     case 'exportOk':
-      notify('📤 XLF exported successfully', 'success');
+      notify('📤 XLF exported' + (msg.learned ? ` — 🧠 ${msg.learned} correction(s) apprise(s)` : ''), 'success');
+      allUnits.forEach(u => { u.userEdited = false; });
       break;
     case 'error':
       notify('❌ ' + (msg.message || 'Error'), 'error', 5000);
       break;
     case 'progress':
       notify('⚡ ' + msg.message, 'info', 10000);
-      break;
-    case 'loadExtraKeys':
-      extraGroqKeys = msg.groqKeys || [];
-      extraGeminiKeys = msg.geminiKeys || [];
-      renderApiKeysPanel();
       break;
     case 'switchTab':
       if (msg.tab) switchTab(msg.tab);
@@ -1531,18 +1327,7 @@ window.addEventListener('message', async e => {
 });
 
 // ── Init ──────────────────────────────────────────────────────
-// B11 fix: guard IndexedDB init (fails in private mode / storage quota)
-try {
-  openTM().then(() => {
-    vscode.postMessage({type: 'ready'});
-  }).catch(err => {
-    console.warn('[BC XLF Studio] IndexedDB unavailable (private mode?), TM disabled:', err);
-    vscode.postMessage({type: 'ready'});
-  });
-} catch(err) {
-  console.warn('[BC XLF Studio] IndexedDB init error, TM disabled:', err);
-  vscode.postMessage({type: 'ready'});
-}
+vscode.postMessage({type: 'ready'});
 renderApiKeysPanel();
 renderGlossaryTable('');
 </script>
